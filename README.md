@@ -1,82 +1,143 @@
 
 # RecoverIQ
-### Machine Learning-Based Decision Support for Struvite Recovery
 
-RecoverIQ is a Django-based web application developed to explore how wastewater treatment operating conditions relate to phosphorus conversion in struvite recovery reactors.
+### Clearer Insights. Smarter Recovery.
 
-The application integrates a machine learning model with a scenario simulator, allowing users to enter operating conditions, generate predictions, and compare results against a historical reference.
+RecoverIQ is an intelligent web application designed to support data-driven phosphorus recovery from wastewater treatment facilities. It integrates historical reactor performance data, machine learning, interactive visualization, and scenario-based prediction within a Django web application.
 
-## Features
+Developed for INFO 490 — Project 2: Intelligent Web Application, University of Illinois Urbana-Champaign.
 
-- User authentication and scenario-specific access
-- Interactive what-if scenario simulator
-- Ridge Regression model for phosphorus conversion prediction
-- Historical baseline versus scenario comparison
-- Predicted conversion differences in percentage points
-- Historical operating-range warnings
-- Scenario history stored in a SQLite database
+## Live Application
 
-## Machine Learning Model
+https://rishabhpuri70.pythonanywhere.com/
 
-RecoverIQ uses a Ridge Regression model trained on historical struvite reactor operating data.
+The dashboard, historical performance visualizations, What-If Simulator, and yield prediction are publicly accessible without an account. User authentication is required to save scenarios and access personal scenario history.
 
-- Model: Ridge Regression
-- Input features: 30
-- Training observations: 242
-- Testing observations: 61
-- Chronological train-test split: 80/20
-- Test R²: 0.8321
-- Test RMSE: 0.0357
-- Test MAE: 0.0283
+## Problem Statement
 
-The model estimates phosphorus conversion as a fraction between 0 and 1 in the observed dataset. Predictions are not automatically constrained to this interval.
+Struvite precipitation enables wastewater treatment facilities to recover phosphorus as a valuable resource. However, reactor performance depends on multiple interacting operating conditions, making it difficult to anticipate the consequences of operational changes.
 
-## Scenario Simulator
+RecoverIQ provides a centralized platform for exploring historical performance, estimating phosphorus conversion under alternative operating conditions, and understanding struvite recovery performance.
 
-Users can enter:
+The intended users include wastewater treatment operators, environmental engineers, researchers, and resource recovery specialists.
 
-- MgCl2 dosing flow (L/min)
-- NaOH dosing flow (L/min)
-- Recycle flow (L/min)
-- Feed orthophosphate concentration (mg P/L)
-- Temperature (°C)
+## Core Features
 
-Recycle flow is currently recorded but does not influence the ML prediction.
+### 1. Performance Dashboard
 
-Other model inputs are populated from a fixed historical reference observation.
+- Historical reactor performance visualization.
+- Phosphorus conversion and struvite yield monitoring.
+- Database-driven reactor observations.
+- Access to recent saved scenarios for authenticated users.
 
-## Model Limitations
+### 2. What-If Simulator
 
-RecoverIQ is a research prototype, not an operational control system.
+Users can explore predicted phosphorus conversion under alternative operating conditions.
 
-- Predictions represent statistical associations, not demonstrated causal effects.
-- The baseline is a fixed historical observation, not live reactor data.
-- The application checks selected inputs against historical training ranges.
-- Inputs within individual training ranges may still represent unusual combinations.
-- Feed total phosphorus is fixed at its historical baseline value.
-- Predictions outside historical operating conditions may be unreliable.
-- No commands are sent to physical treatment equipment.
+Available scenario inputs include:
 
-## Model Files and Data Privacy
+- Magnesium chloride dosing flow (L/min).
+- Sodium hydroxide dosing flow (L/min).
+- Recycle flow (L/min).
+- Feed orthophosphate concentration (mg P/L).
+- Temperature (°C).
 
-The trained model (`.pkl`) and historical baseline (`.json`) are excluded from the public GitHub repository.
+Four inputs directly influence the machine learning prediction: magnesium chloride dosing, sodium hydroxide dosing, feed orthophosphate concentration, and temperature.
 
-The application requires these files in the `ml_models/` directory to generate predictions.
+Recycle flow is recorded but does not currently influence the prediction. Other model features are populated from a fixed historical reference observation.
 
-Historical wastewater treatment datasets are not publicly distributed through this repository.
+The simulator provides:
+
+- Predicted phosphorus conversion.
+- Baseline phosphorus conversion.
+- Difference from baseline in percentage points.
+- Historical training-range validation.
+- Physical consistency checks.
+- Validation of predicted conversion values.
+
+### 3. Struvite Yield Prediction
+
+A separate XGBoost model estimates struvite yield using historical reactor features.
+
+This feature complements the phosphorus conversion simulator by providing information about recovery performance.
+
+The current yield prediction uses a fixed historical reference input and is independent of the adjustable What-If Simulator inputs.
+
+### 4. User Authentication and Scenario Management
+
+- Public access to the dashboard and prediction tools.
+- Guest predictions without saving scenarios to the database.
+- Authenticated scenario creation and storage.
+- User-specific scenario history.
+- Protection against unauthorized access to other users' scenarios.
+
+### 5. Application Programming Interface (API)
+
+RecoverIQ includes an authenticated reactor summary API that returns structured JSON containing reactor counts, observation counts, average phosphorus conversion, and average struvite yield.
+
+## Machine Learning Integration
+
+RecoverIQ integrates two independently developed supervised machine learning models.
+
+| Model | Prediction Target | Test R² | RMSE (percentage points) | MAE (percentage points) |
+|---|---|---:|---:|---:|
+| Ridge Regression | Phosphorus conversion | 0.832 | 3.57 | 2.83 |
+| XGBoost | Struvite yield | 0.878 | 7.60 | 5.47 |
+
+These metrics describe historical held-out model evaluation and do not guarantee equivalent performance under new operating conditions.
+
+### Ridge Regression
+
+The Ridge Regression model estimates soluble phosphorus conversion using historical reactor operating conditions.
+
+The simulator modifies four user-controlled model features while maintaining the remaining features at a fixed historical reference condition.
+
+The application compares the scenario prediction against the baseline prediction to communicate the estimated difference in conversion.
+
+### XGBoost
+
+The XGBoost model estimates struvite yield using historical reactor features.
+
+The yield model operates independently of the conversion simulator and provides a complementary assessment of phosphorus recovery performance.
+
+## Application Architecture
+
+The application follows Django's model-template-view architecture.
+
+- Models: Reactor information, historical observations, and user scenarios.
+- Views: Dashboard rendering, prediction workflows, authentication-dependent behavior, and API responses.
+- Templates: Interactive web interfaces and performance visualizations.
+- Forms: Scenario input collection and validation.
+- ML prediction modules: Model loading, feature preparation, and inference.
+- Database: SQLite for historical observations and saved scenarios.
+
+### Prediction Workflow
+
+1. The user enters operating conditions.
+2. Django validates the submitted form.
+3. Model inputs are checked against historical training ranges.
+4. Physical consistency checks are performed.
+5. The trained Ridge Regression model generates a scenario prediction.
+6. A baseline prediction is generated for comparison.
+7. Predicted conversion values are validated.
+8. Results are displayed to guest users or saved for authenticated users.
 
 ## Technology Stack
 
 - Python
 - Django
 - scikit-learn
+- XGBoost
 - pandas
+- NumPy
+- SciPy
 - joblib
 - SQLite
-- HTML and CSS
+- python-dotenv
+- HTML, CSS, and JavaScript
+- PythonAnywhere
 
-
-## Local Setup
+## Local Installation
 
 ### 1. Clone the repository
 
@@ -87,24 +148,48 @@ cd RecoverIQ
 
 ### 2. Create a virtual environment
 
+Python 3.13 is used in the deployed environment.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+For Windows:
 
-Install the Python packages required by the application:
+```bash
+.venv\Scripts\activate
+```
+
+### 3. Install dependencies
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configure the application
+### 4. Configure environment variables
 
-Create a local `.env` file with the Django environment settings required by the project.
+Create a `.env` file in the project root.
 
-The `.env` file is excluded from GitHub and should never contain publicly shared credentials.
+Example configuration for local development:
+
+```env
+DJANGO_SECRET_KEY=replace-with-your-own-secret-key
+DJANGO_DEBUG=True
+DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+```
+
+Generate a unique secret key using:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Replace the placeholder secret key with the generated value.
+
+The `.env` file is automatically loaded by Django and must never be committed to GitHub.
+
+For production deployment, disable debug mode and configure the appropriate allowed hosts.
 
 ### 5. Initialize the database
 
@@ -118,82 +203,175 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-### 7. Run the application
+### 7. Configure reactor records
+
+The application requires reactor records for scenario selection.
+
+Reactor records can be configured through the Django administration interface or populated through the historical data import workflow when authorized data are available.
+
+### 8. Import historical data (optional)
+
+RecoverIQ includes a custom Django management command:
+
+```bash
+python manage.py import_historical_data
+```
+
+This command imports historical reactor conversion and yield measurements.
+
+The required source data are confidential and are not distributed through the public repository. Review the import command configuration and obtain authorized source files before executing it.
+
+Without historical observations, the dashboard will not reproduce the historical performance visualizations available in the deployed application.
+
+### 9. Install authorized ML artifacts
+
+The following five files are required to reproduce the complete machine learning functionality:
+
+```text
+ml_models/
+├── recoveriq_ridge_practical_v1.pkl
+├── recoveriq_baseline_v1.json
+├── recoveriq_xgb_yield_v1.json
+├── recoveriq_xgb_yield_baseline_v1.json
+└── recoveriq_xgb_yield_metadata_v1.json
+```
+
+These files are excluded from GitHub to protect research confidentiality.
+
+Authorized evaluators may request the model artifacts directly from the project developer, subject to research data-sharing approval.
+
+Place the authorized files inside the `ml_models/` directory in the project root.
+
+The original model training dataset is not required for inference when the necessary trained models and reference artifacts are available.
+
+Serialized Python model files should only be loaded from trusted and authorized sources.
+
+### 10. Run the application
 
 ```bash
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ in your browser.
+Open:
 
-### 8. Install the private machine learning model
+http://127.0.0.1:8000/
 
-RecoverIQ uses a trained Ridge Regression model and a historical baseline observation to generate phosphorus conversion predictions.
+Guest users can access the prediction tools without logging in. Authenticated users can additionally save scenarios and access their personal scenario history.
 
-For research confidentiality, the model artifacts are not included in the public GitHub repository.
+## Reproducibility and Research Data Privacy
 
-The following files are required:
+The Django source code, database schema, templates, prediction integration, dependency specifications, and automated tests are provided through this repository.
 
-- `recoveriq_ridge_practical_v1.pkl`
-- `recoveriq_baseline_v1.json`
+The application can be initialized without confidential model artifacts or historical reactor datasets. However, reproducing the complete historical dashboard and generating actual ML predictions requires the corresponding authorized data and model files.
 
-**For authorized course evaluation:**
-
-1. Obtain `RecoverIQ_Private_Model_Files.zip` directly from the project developer after permission to share the artifacts has been confirmed.
-2. Create an `ml_models/` directory inside the RecoverIQ project folder if it does not already exist.
-3. Extract both files from the private ZIP into `ml_models/`.
-
-The resulting directory structure should be:
-
-```text
-RecoverIQ/
-├── core/
-├── ml_models/
-│   ├── recoveriq_ridge_practical_v1.pkl
-│   └── recoveriq_baseline_v1.json
-├── manage.py
-├── requirements.txt
-└── README.md
-```
-
-4. Start the Django development server using `python manage.py runserver`.
-5. Log in to the application and open the scenario simulator.
-6. Enter operating conditions, submit a scenario, and review the predicted phosphorus conversion and historical baseline comparison.
-
-**Important:** Model artifacts should only be obtained from an authorized, trusted source. Serialized Python model files (`.pkl`) should never be loaded from unknown sources.
-
-Without these private files, the application can start, but ML predictions cannot be generated.
-
-The original historical training dataset is not required to run the application and is not included in the demonstration package.
+The publicly deployed application provides access to the working product without requiring evaluators to install or obtain these private artifacts.
 
 ## Automated Testing
 
 RecoverIQ includes automated tests using Django's built-in testing framework.
 
-To run the tests, activate the Python virtual environment and execute:
+Run the tests with:
 
 ```bash
 python manage.py test core
 ```
 
-The current test suite includes five tests:
+The final test suite includes:
 
-1. Homepage availability
-2. Simulator authentication requirement
-3. Scenario history authentication requirement
-4. User-specific scenario history privacy
-5. Scenario prediction and database persistence
+1. Public homepage availability.
+2. Public simulator availability.
+3. Scenario history authentication requirement.
+4. User-specific scenario history privacy.
+5. Authenticated prediction and database persistence.
+6. Guest prediction display.
+7. Guest prediction without scenario persistence.
+8. Rejection of inputs outside historical training ranges.
+9. Rejection of invalid model outputs.
 
-The prediction workflow test uses mocked model outputs, allowing it to verify Django integration without requiring access to the private trained model or historical dataset.
+### Final Test Results
 
-**Latest local test result:** 5 tests passed, 0 failures (November 2026).
+| Metric | Result |
+|---|---|
+| Tests executed | 9 |
+| Tests passed | 9 |
+| Failures | 0 |
+| Errors | 0 |
+| Success rate | 100% |
+| Execution time | 5.760 seconds |
+| Test date | December 7, 2026 |
 
-These tests verify selected application behaviors but do not independently evaluate the predictive accuracy of the Ridge Regression model.
+The prediction workflow tests use mocked model outputs and a synthetic reference baseline to verify application behavior without requiring confidential model artifacts.
 
-## Project Status
+These tests evaluate selected Django functionality, privacy protections, prediction integration, and validation behavior. They do not independently establish machine learning predictive accuracy.
 
-This repository contains a functional research prototype developed for INFO 490.
+## Security and Production Awareness
 
-The current development milestone is the November 16, 2026 P2-A3 first-draft submission.
+RecoverIQ incorporates the following safeguards:
 
-Future work includes improving model validation, simulator usability, prediction reliability, and deployment readiness.
+- Django user authentication.
+- User-specific scenario access.
+- CSRF protection through Django.
+- Server-side form validation.
+- Historical training-range checks.
+- Physical consistency checks for phosphorus inputs.
+- Validation of predicted conversion values.
+- Basic session-based guest prediction rate limiting.
+- Environment-based secret key configuration.
+- Exclusion of credentials, local databases, private research data, and trained model artifacts from Git.
+
+The current rate-limiting mechanism is intended as a basic prototype safeguard rather than comprehensive production-grade abuse prevention.
+
+## Model Limitations
+
+RecoverIQ is a research prototype, not an autonomous operational control system.
+
+- Predictions represent statistical associations rather than demonstrated causal effects.
+- The baseline represents a fixed historical reference observation rather than live reactor conditions.
+- Inputs within individual training ranges may still represent unusual combinations.
+- Feed total phosphorus is fixed at its historical baseline value.
+- Recycle flow does not currently influence the conversion prediction.
+- The yield prediction is independent of the adjustable conversion simulator inputs.
+- Predictions outside historical operating conditions may be unreliable.
+- Model generalizability to other facilities requires further validation.
+- No commands are transmitted to physical treatment equipment.
+
+Predictions should support engineering interpretation rather than replace professional operational judgment.
+
+## Future Development
+
+Future development priorities include:
+
+- Validation using additional operating conditions and facilities.
+- Integration of real-time reactor monitoring data.
+- Improved uncertainty quantification.
+- Joint operating-condition validation.
+- Enhanced yield prediction interactivity.
+- More robust production security and request rate limiting.
+- Improved deployment reproducibility through authorized demonstration datasets.
+
+## Final Project Status
+
+RecoverIQ is a functional, deployed intelligent web application developed for INFO 490.
+
+The final P2-A4 submission includes:
+
+- A working Django application.
+- Two integrated machine learning models.
+- Historical performance visualization.
+- An interactive What-If Simulator.
+- Public guest access.
+- Authenticated scenario management.
+- A structured reactor summary API.
+- Nine passing automated tests.
+- A recorded product demonstration.
+- Installation and reproducibility documentation.
+
+Final submission milestone: December 8, 2026.
+
+## Developer
+
+Rishabh Puri
+
+Ph.D. Student, Environmental Engineering Sciences
+
+University of Illinois Urbana-Champaign

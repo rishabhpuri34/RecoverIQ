@@ -31,3 +31,14 @@ data/private/
 /ml_models/*.pkl
 /ml_models/*.json
 RecoverIQ_Private_Model_Files.zip
+# Local backup files
+*.bak
+
+# Generated Django static files
+/staticfiles/
+
+# Private reactor data
+/reactor_data.json
+
+# Nested local repository copy
+/RecoverIQ/
