@@ -95,7 +95,6 @@ def scenario_inputs_supported(scenario, baseline_feed_tp):
         return False
 
 
-@login_required(login_url="/accounts/login/")
 def dashboard(request):
     observations = (
         ReactorObservation.objects
@@ -155,15 +154,42 @@ def dashboard(request):
     )
 
 
-@login_required(login_url="/accounts/login/")
+
 def simulator(request):
+    from django.core.cache import cache
 
     if request.method == "POST":
         form = ScenarioForm(request.POST)
 
+        # Basic rate limiting for guest predictions.
+        if not request.user.is_authenticated:
+            if not request.session.session_key:
+                request.session.create()
+
+            cache_key = (
+                f"recoveriq_guest_{request.session.session_key}"
+            )
+
+            attempts = cache.get(cache_key, 0)
+
+            if attempts >= 10:
+                form.is_valid()
+                form.add_error(
+                    None,
+                    "Too many prediction requests. "
+                    "Please try again in one minute."
+                )
+                return render(
+                    request,
+                    "core/simulator.html",
+                    {"form": form},
+                    status=429
+                )
+
+            cache.set(cache_key, attempts + 1, timeout=60)
+
         if form.is_valid():
             scenario = form.save(commit=False)
-            scenario.user = request.user
 
             try:
                 overrides = get_scenario_overrides(scenario)
@@ -181,6 +207,24 @@ def simulator(request):
                         {"form": form}
                     )
 
+                # Check physical consistency of feed phosphorus.
+                baseline_feed_tp = get_baseline_feed_tp()
+
+                if not scenario_inputs_supported(
+                    scenario, baseline_feed_tp
+                ):
+                    form.add_error(
+                        None,
+                        "The operating inputs are not supported "
+                        "by the current model baseline."
+                    )
+
+                    return render(
+                        request,
+                        "core/simulator.html",
+                        {"form": form}
+                    )
+
                 # STEP 2: Generate model predictions.
                 predicted_conversion = predict_conversion(
                     overrides=overrides
@@ -189,7 +233,14 @@ def simulator(request):
                 baseline_conversion = predict_conversion()
 
             except (ValueError, TypeError) as error:
-                form.add_error(None, str(error))
+                logger.warning(
+                    "Invalid prediction inputs: %s", error
+                )
+
+                form.add_error(
+                    None,
+                    "The prediction inputs could not be processed."
+                )
 
                 return render(
                     request,
@@ -218,8 +269,7 @@ def simulator(request):
             if not valid_conversion(predicted_conversion):
                 form.add_error(
                     None,
-                    "The model produced an invalid conversion. "
-                    "This prediction cannot be saved."
+                    "The model produced an invalid conversion."
                 )
 
                 return render(
@@ -231,8 +281,7 @@ def simulator(request):
             if not valid_conversion(baseline_conversion):
                 form.add_error(
                     None,
-                    "The model baseline is invalid. "
-                    "Please check the trained model."
+                    "The model baseline is invalid."
                 )
 
                 return render(
@@ -241,7 +290,39 @@ def simulator(request):
                     {"form": form}
                 )
 
-            # STEP 4: Save scenario and model metadata.
+            # STEP 4: Display results for guest users.
+            if not request.user.is_authenticated:
+
+                predicted_percent = (
+                    float(predicted_conversion) * 100
+                )
+
+                baseline_percent = (
+                    float(baseline_conversion) * 100
+                )
+
+                difference = (
+                    predicted_percent - baseline_percent
+                )
+
+                guest_result = {
+                    "predicted_percent": predicted_percent,
+                    "baseline_percent": baseline_percent,
+                    "difference": f"{difference:+.2f}",
+                    "model_version": MODEL_VERSION,
+                }
+
+                return render(
+                    request,
+                    "core/simulator.html",
+                    {
+                        "form": form,
+                        "guest_result": guest_result,
+                    }
+                )
+
+            # STEP 5: Save scenarios for authenticated users.
+            scenario.user = request.user
             scenario.predicted_conversion = predicted_conversion
             scenario.baseline_conversion = baseline_conversion
             scenario.prediction_warnings = []
@@ -249,7 +330,7 @@ def simulator(request):
 
             scenario.save()
 
-            # STEP 5: Verify the persisted model version.
+            # STEP 6: Verify persisted model version.
             saved_model_version = (
                 Scenario.objects
                 .filter(pk=scenario.pk)
@@ -280,6 +361,8 @@ def simulator(request):
         "core/simulator.html",
         {"form": form}
     )
+
+
 
 
 @login_required
@@ -329,7 +412,7 @@ def scenario_history(request):
     )
 
 # Historical XGBoost yield prediction
-@login_required
+
 def yield_prediction(request):
     from .yield_predictor import predict_baseline_yield
 

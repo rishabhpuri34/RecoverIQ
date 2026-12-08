@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -768,6 +767,11 @@
                 transform: none;
             }
         }
+        .result-grid { display: grid; gap: 12px; margin: 16px 0; }
+        .result-grid > div { background: white; border: 1px solid #dce5e1; border-radius: 8px; padding: 14px; }
+        .result-grid span { display: block; color: #687b74; font-size: 16px; }
+        .result-grid strong { display: block; color: #168065; font-size: 28px; overflow-wrap: anywhere; }
+        #prediction-results { margin: 18px 0; }
     </style>
 </head>
 
@@ -885,6 +889,24 @@
                 you want to evaluate.
             </p>
 
+            {% if not user.is_authenticated %}
+            <p class="bottom-note">Guest mode: run predictions without logging in. Your scenarios will not be saved.</p>
+            {% endif %}
+
+            {% if guest_result %}
+            <section class="input-summary" id="prediction-results" aria-label="Prediction results">
+                <h3 class="card-title">Prediction Results</h3>
+                <div class="result-grid">
+                    <div><span>Baseline model conversion</span><strong>{{ guest_result.baseline_percent|floatformat:2 }}%</strong></div>
+                    <div><span>Predicted conversion</span><strong>{{ guest_result.predicted_percent|floatformat:2 }}%</strong></div>
+                    <div><span>Predicted difference</span><strong>{{ guest_result.difference }} pp</strong></div>
+                </div>
+                <p class="field-help">Model version: {{ guest_result.model_version }}</p>
+                <p class="field-help">Your prediction has not been saved. <a href="{% url 'login' %}">Log in</a> to save future scenarios.</p>
+                <p class="summary-disclaimer">Statistical estimate, not a guaranteed outcome or operational recommendation.</p>
+            </section>
+            {% endif %}
+
             <form method="post">
 
                 {% csrf_token %}
@@ -934,7 +956,7 @@
                         {% elif field.name == "recycle_flow_lpm" %}
 
                             <p class="range-hint secondary">
-                                Recorded for scenario tracking;
+                                Used for tracking saved scenarios;
                                 not currently used in the ML prediction.
                             </p>
 
@@ -1044,7 +1066,11 @@
                     <button type="submit"
                             class="submit-button">
 
+                        {% if user.is_authenticated %}
                         <span>Predict &amp; Save Scenario</span>
+                        {% else %}
+                        <span>Run Prediction</span>
+                        {% endif %}
                         <span class="arrow" aria-hidden="true">&rarr;</span>
 
                     </button>
@@ -1115,8 +1141,8 @@
                 <h3>What About Recycle Flow?</h3>
 
                 <p>
-                    Recycle flow is recorded and saved with
-                    each scenario, but it does not currently
+                    Recycle flow is saved with authenticated users’ scenarios,
+                    but it does not currently
                     influence the machine learning prediction.
                 </p>
 
@@ -1160,8 +1186,8 @@
 
     <p class="bottom-note">
         RecoverIQ is a research prototype. Model predictions
-        are generated from historical operating data and saved
-        with each scenario. No commands are sent to physical
+        are generated from historical operating data. Scenarios are saved
+        only for authenticated users. No commands are sent to physical
         reactor equipment. Predictions should not be used as
         operational recommendations without further validation.
     </p>
